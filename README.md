@@ -1,19 +1,20 @@
+<div align="center">
+
 # Sevenpitch Lab 440
 
-**A patchable virtual analog instrument for VST3 and CLAP.** Built in Rust for [Jap Studio](https://github.com/burdier/jap-studio). Play it in another host, take the panel apart, or use the engine directly.
+**A patchable virtual analog synth for VST3 and CLAP**
 
-[Download VST3 + CLAP](https://github.com/burdier/sevenpitch-lab440/releases/latest) · [First patch](#first-patch) · [Circuits](#inside-the-instrument) · [Build](#build-from-source) · [En español](#en-español)
+[Download](https://github.com/burdier/sevenpitch-lab440/releases/latest)　 · 　[Take a tour](#open-the-panel)　 · 　[First patch](#first-patch)　 · 　[Build](#build-from-source)　 · 　[En español](#en-español)
 
-Start with **808 Brisa**. Hold a low note, put the filters in parallel and move the cutoff of B. You can leave the bottom end on A while the upper texture moves. Then try **Medianoche** on a chord.
+[![Lab 440 playing surface with the Medianoche patch, twin rows of knobs and a stereo effects section](docs/images/panel.png)](https://github.com/burdier/sevenpitch-lab440/releases/latest)
 
-| Inside | What you can change |
-| --- | --- |
-| 50 factory patches | Step through the programs with the arrows or use the host's program parameter. |
-| Four oscillators and noise | Mix sources, shape the pulses, detune layers and try ring modulation. |
-| Two filters | Choose a single path, a cascade or two independently weighted returns. |
-| 20 patch nodes, 32 cable slots | Patch audio and modulation. A signed amount sets the strength and polarity of each connection. |
-| Circuit and Variation | Separate oscillator tuning from filter movement, envelope timing and level. |
-| Stereo processing | Shape width, delay, reverb and compression, then save the result in the host project. |
+**4 oscillators**　 / 　**2 filters**　 / 　**32 cables**　 / 　**50 factory programs**　 / 　**2,197 bank entries**
+
+</div>
+
+Load **Medianoche** and play a chord. Open the orange cutoff dial to hear the top end come through. Then open **Cables** and follow the signal from the oscillators to the output.
+
+Lab 440 started inside [Jap Studio](https://github.com/burdier/jap-studio). You can play it in another host or use the Rust engine directly.
 
 ## Choose your download
 
@@ -24,6 +25,58 @@ Start with **808 Brisa**. Hold a low note, put the filters in parallel and move 
 | Linux x86-64 | [Linux archive](https://github.com/burdier/sevenpitch-lab440/releases/download/v0.1.0/sevenpitch-lab440-linux-x86_64.tar.xz) | Custom X11 editor and host parameter view |
 
 See [Windows and Mac installation](INSTALL.md) for paths and signature details. Each package includes VST3, CLAP and 50 factory programs. All three platforms share the GPUI panel, circuit controls, patch cables and Bank browser. Windows builds are unsigned. The Mac bundles have ad hoc signatures and are not notarized.
+
+## Open the panel
+
+### Follow the signal
+
+![Cables with three active oscillators feeding the mixer, transistor ladder, amplifier and stereo output](docs/images/cables.png)
+
+Drag between jacks to make a connection. Click a cable to set its amount. Right-click to unplug it. Try routing the two filters in parallel to keep the low end steady while the upper layer moves.
+
+### Change the circuit
+
+![Circuit view with the timing resistor, capacitor bank, four-stage transistor ladder and patch bay](docs/images/circuit.png)
+
+Change the timing capacitor or the supply voltage and listen to the oscillator respond. **Variation** lets you keep pitch stable while the filter and envelope drift.
+
+<details>
+<summary><strong>Shape the modulation · LFO and Matrix</strong></summary>
+
+![LFO voltage preview with resistance, capacitance, switching thresholds and tolerances](docs/images/lfo.png)
+
+Watch the charging curve as you change the capacitor. Use **Patch → Cutoff** to hear it move the filter.
+
+![Modulation matrix with the filter envelope assigned to cutoff and the amplitude envelope assigned to gain](docs/images/matrix.png)
+
+Click a cell to add a route, scroll to set its depth and right-click to reverse its direction.
+
+</details>
+
+<details>
+<summary><strong>Browse sounds · 2,197 adaptations in 10 categories</strong></summary>
+
+![Lab 440 Bank showing the first page of Bass patches and category shortcuts](docs/images/bank.png)
+
+The panel arrows step through 50 factory programs. Open **Bank** for the larger collection, choose a category, then click a patch. Save your changes in the host project.
+
+</details>
+
+<sub>Captured from the Linux editor. Windows uses an embedded window and macOS opens the same controls in a separate window.</sub>
+
+<details>
+<summary><strong>Instrument specifications</strong></summary>
+
+| Inside | What you can change |
+| --- | --- |
+| 50 factory patches | Step through the programs with the arrows or use the host's program parameter. |
+| Four oscillators and noise | Mix sources, shape the pulses, detune layers and try ring modulation. |
+| Two filters | Choose a single path, a cascade or two independently weighted returns. |
+| 20 patch nodes, 32 cable slots | Patch audio and modulation. A signed amount sets the strength and polarity of each connection. |
+| Circuit and Variation | Separate oscillator tuning from filter movement, envelope timing and level. |
+| Stereo processing | Shape width, delay, reverb and compression, then save the result in the host project. |
+
+</details>
 
 ## Install on Linux
 
