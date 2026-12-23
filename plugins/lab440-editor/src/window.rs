@@ -97,6 +97,23 @@ pub fn run() {
         views::lab_pages::check_bank();
         return;
     }
+    if std::env::args().nth(1).as_deref() == Some("--check-bridge") {
+        // Exercise the native mailbox without requiring a display or GPU on CI.
+        let mut peer = unsafe { Peer::from_parent() }.expect("inherited input");
+        let mut patch = State::default();
+        let start = std::time::Instant::now();
+        loop {
+            if let Some(size) = peer.update(&mut patch) {
+                assert_eq!(size, (true, 1100, 600));
+                assert_eq!(patch.get(9), 0.25);
+                patch.set(9, 0.75);
+                peer.update(&mut patch);
+                return;
+            }
+            assert!(start.elapsed().as_secs() < 5, "no host control frame");
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    }
     let Some(parent) = std::env::args()
         .nth(1)
         .and_then(|v| v.parse::<u64>().ok())

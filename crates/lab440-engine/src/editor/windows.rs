@@ -12,6 +12,7 @@ use std::{
 type Handle = *mut c_void;
 #[link(name = "kernel32")]
 unsafe extern "system" {
+    fn SetStdHandle(slot: u32, handle: Handle) -> i32;
     fn GetModuleHandleExW(flags: u32, addr: *const (), module: *mut Handle) -> i32;
     fn GetModuleFileNameW(module: Handle, path: *mut u16, n: u32) -> u32;
     fn PeekNamedPipe(
@@ -125,6 +126,11 @@ impl Remote {
         use std::os::windows::io::AsHandle;
         let input = std::io::stdin().as_handle().try_clone_to_owned()?;
         let output = std::io::stdout().as_handle().try_clone_to_owned()?;
+        // Only the duplicate carries binary control frames. Redirect console
+        // diagnostics from GPUI or its dependencies away from the pipe.
+        unsafe {
+            SetStdHandle(-11i32 as u32, std::io::stderr().as_raw_handle());
+        }
         Ok(Self(input.into(), output.into()))
     }
     pub(super) fn recv(&mut self, buf: &mut [u8]) -> Result<usize, ()> {

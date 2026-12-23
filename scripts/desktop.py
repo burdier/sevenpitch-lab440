@@ -5,6 +5,8 @@ import json
 import os
 import plistlib
 import shutil
+import socket
+import struct
 import subprocess
 import sys
 import tempfile
@@ -67,6 +69,26 @@ def mac_bundle(folder, kind, version):
     run("codesign", "--force", "--sign", "-", "--timestamp=none", bundle)
 
 
+def verify_bridge(helper):
+    # Send a v2 patch through the exact inherited IPC endpoint used by the editor.
+    state = struct.pack("<4sHH140f", b"L440", 2, 0, *([0.25] * 140))
+    frame = struct.pack("<BII", 1, 1100, 600) + state
+    command = [helper, "--check-bridge"]
+    if sys.platform == "win32":
+        response = subprocess.check_output(command, input=frame, timeout=15)
+    else:
+        parent, child = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
+        with parent, child:
+            parent.settimeout(10)
+            parent.send(frame)
+            subprocess.run(command, stdin=child, check=True, timeout=15)
+            response = parent.recv(8192)
+    expected = state + state[:8] + struct.pack("<f", 0.75) + state[12:]
+    if response != expected:
+        raise RuntimeError("Editor control round trip changed other parameters")
+    print("Editor control round trip OK", flush=True)
+
+
 def verify():
     checksum = ARCHIVE.with_suffix(".zip.sha256")
     if checksum.read_text().strip() != digest():
@@ -91,6 +113,7 @@ def verify():
                 run("lipo", helper, "-verify_arch", "arm64", "x86_64")
                 run("codesign", "--verify", "--strict", "--all-architectures", helper)
             run(helper, "--check-bank")
+            verify_bridge(helper)
             env = dict(os.environ, LAB440_TEST_GUI="1", **{"LAB440_" + kind.upper(): str(binary)})
             run("cargo", "test", "--locked", "--release", "-p", "lab440-" + kind,
                 "--test", "host", "--", "--include-ignored", "--nocapture", env=env)

@@ -30,7 +30,7 @@ jobs:
       matrix:
         include:
           - { os: windows-2025, arch: x86_64-pc-windows-msvc }
-          - { os: macos-15, arch: aarch64-apple-darwin }
+          - { os: macos-26, arch: aarch64-apple-darwin }
           - { os: macos-15-intel, arch: x86_64-apple-darwin }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 55
@@ -63,7 +63,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, macos-15]
+        os: [windows-2025, macos-26]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
