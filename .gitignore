@@ -1,0 +1,8 @@
+/target/
+*.vital
+*.tsv
+*.pcm
+*.wav
+*.log
+.env
+__pycache__/
