@@ -137,7 +137,7 @@ The editor exchanges parameter state over a private socket. Audio stays in the h
 
 The program arrows select the 50 factory sounds. **Bank** offers 2,197 adaptations across ten categories. They contain patch names, categories and normalized Lab 440 controls. There are no Vital files, samples or wavetables in the bank. The sounds are interpretations for this engine and can differ from the source patches.
 
-Windows and Mac include the bank in the editor. For the original Linux v0.1.0 binary, download [lab440.tsv](https://github.com/burdier/sevenpitch-lab440/releases/download/v0.1.0/lab440.tsv) and set `LAB440_BANK` to its absolute path before starting your DAW, or place a copy at `~/.local/share/sevenpitch/lab440/adapted.tsv`. Keep a backup if you already have a custom bank. A valid local table takes priority over the bundled sounds.
+The updated packages include the bank in the editor. If you already have the earlier Linux build, download [lab440.tsv](https://github.com/burdier/sevenpitch-lab440/releases/download/v0.1.0/lab440.tsv) and set `LAB440_BANK` to its absolute path before starting your DAW, or place a copy at `~/.local/share/sevenpitch/lab440/adapted.tsv`. Keep a backup if you already have a custom bank. A valid local table takes priority over the bundled sounds.
 
 ## Build from source
 
@@ -183,7 +183,7 @@ synth.midi(0x80, 60, 0);
 
 ## En español
 
-Lab 440 nació en [Jap Studio](https://github.com/burdier/jap-studio). Puedes usarlo como instrumento VST3 o CLAP sin instalar el DAW. Elige tu [descarga](#choose-your-download). En Windows y macOS, usa los controles del DAW para elegir los 50 sonidos de fábrica. En Linux puedes abrir el panel gráfico y los cables. Las flechas del panel recorren los 50 sonidos de fábrica. **Bank** está reservado para bancos locales.
+Lab 440 nació en [Jap Studio](https://github.com/burdier/jap-studio). Puedes usarlo como instrumento VST3 o CLAP sin instalar el DAW. Elige tu [descarga](#choose-your-download). En Windows y Linux el panel se abre dentro del DAW. En Mac se abre en su propia ventana y puedes recuperarla con **Open Lab 440**. Usa las flechas para recorrer los 50 sonidos de fábrica. En **Bank** tienes 2.197 adaptaciones organizadas en diez categorías. Los controles de **Circuit** y los cables están disponibles en los tres sistemas.
 
 Para empezar, carga **808 Brisa**, mantén una nota grave y abre **Cables → Parallel**. Deja el filtro A con el cuerpo del bajo y mueve el corte del B. En **Variation → Split**, prueba **Stable sub** para darle movimiento al filtro sin añadir deriva a la afinación. Si te quedas sin sonido, comprueba que llegue un cable a **OUT**.
 
