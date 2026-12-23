@@ -2,7 +2,12 @@
 //! views against a small parameter controller backed by the plugin's mailbox.
 #[cfg(target_os = "linux")]
 mod embed;
-#[cfg(target_os = "linux")]
+#[cfg(windows)]
+#[path = "windows.rs"]
+mod embed;
+#[cfg(target_os = "macos")]
+#[path = "mac.rs"]
+mod embed;
 #[allow(dead_code, unused_imports)]
 #[path = "../../../src/ui"]
 mod ui {
@@ -42,9 +47,6 @@ mod ui {
     include!("controller.rs");
     include!("window.rs");
 }
-#[cfg(target_os = "linux")]
 fn main() {
     ui::run()
 }
-#[cfg(not(target_os = "linux"))]
-fn main() {}

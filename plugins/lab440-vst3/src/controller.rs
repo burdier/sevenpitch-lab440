@@ -248,7 +248,6 @@ impl IEditControllerTrait for Controller {
     }
 
     unsafe fn createView(&self, _name: *const c_char) -> *mut IPlugView {
-        #[cfg(target_os = "linux")]
         if !_name.is_null() && unsafe { std::ffi::CStr::from_ptr(_name) } == c"editor" {
             return super::view::create(self.controls.clone());
         }

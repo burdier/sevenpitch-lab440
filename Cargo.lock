@@ -3377,6 +3377,7 @@ dependencies = [
 name = "lab440-engine"
 version = "0.1.0"
 dependencies = [
+ "cc",
  "rtrb",
 ]
 

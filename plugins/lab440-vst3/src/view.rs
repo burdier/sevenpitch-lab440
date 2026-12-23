@@ -10,7 +10,18 @@ use std::{
     ffi::CStr,
     rc::{Rc, Weak},
 };
-use vst3::{ComPtr, Steinberg::Linux::*};
+use vst3::ComPtr;
+#[cfg(target_os = "linux")]
+use vst3::Steinberg::Linux::*;
+#[cfg(target_os = "linux")]
+const PLATFORM: &CStr = c"X11EmbedWindowID";
+#[cfg(windows)]
+const PLATFORM: &CStr = c"HWND";
+#[cfg(target_os = "macos")]
+const PLATFORM: &CStr = c"NSView";
+#[cfg(not(target_os = "linux"))]
+#[path = "desktop_timer.rs"]
+mod desktop_timer;
 
 pub(super) fn create(controls: Rc<Controls>) -> *mut IPlugView {
     if !Editor::available() {
@@ -75,10 +86,13 @@ impl Session {
 
 // The host can retain a timer during teardown. It must not own the view
 // through the timer or dispatch edits after the editor has been detached.
+#[cfg(target_os = "linux")]
 struct Timer(Weak<Session>);
+#[cfg(target_os = "linux")]
 impl Class for Timer {
     type Interfaces = (ITimerHandler,);
 }
+#[cfg(target_os = "linux")]
 impl ITimerHandlerTrait for Timer {
     unsafe fn onTimer(&self) {
         if let Some(session) = self.0.upgrade() {
@@ -91,6 +105,9 @@ struct View {
     session: Rc<Session>,
     size: Cell<(u32, u32)>,
     frame: RefCell<Option<ComPtr<IPlugFrame>>>,
+    #[cfg(not(target_os = "linux"))]
+    timer: RefCell<Option<desktop_timer::Timer>>,
+    #[cfg(target_os = "linux")]
     timer: RefCell<Option<(ComPtr<IRunLoop>, ComPtr<ITimerHandler>)>>,
 }
 impl Class for View {
@@ -98,7 +115,11 @@ impl Class for View {
 }
 impl View {
     fn stop(&self) {
+        #[cfg(not(target_os = "linux"))]
+        drop(self.timer.take());
+        #[cfg(target_os = "linux")]
         let timer = self.timer.take();
+        #[cfg(target_os = "linux")]
         if let Some((run_loop, timer)) = timer {
             unsafe { run_loop.unregisterTimer(timer.as_ptr()) };
         }
@@ -113,7 +134,7 @@ impl Drop for View {
 
 impl IPlugViewTrait for View {
     unsafe fn isPlatformTypeSupported(&self, platform: FIDString) -> tresult {
-        if !platform.is_null() && unsafe { CStr::from_ptr(platform) } == c"X11EmbedWindowID" {
+        if !platform.is_null() && unsafe { CStr::from_ptr(platform) } == PLATFORM {
             kResultOk
         } else {
             kResultFalse
@@ -127,6 +148,7 @@ impl IPlugViewTrait for View {
             return kResultFalse;
         }
         let controls = &self.session.controls;
+        #[cfg(target_os = "linux")]
         let Some(run_loop) = self
             .frame
             .borrow()
@@ -137,6 +159,7 @@ impl IPlugViewTrait for View {
         else {
             return kResultFalse;
         };
+        #[cfg(target_os = "linux")]
         let Some(timer) =
             ComWrapper::new(Timer(Rc::downgrade(&self.session))).to_com_ptr::<ITimerHandler>()
         else {
@@ -146,10 +169,19 @@ impl IPlugViewTrait for View {
         let Some(mut editor) = Editor::open(parent as u64, w, h, controls.patch.get()) else {
             return kResultFalse;
         };
+        #[cfg(target_os = "linux")]
         if unsafe { run_loop.registerTimer(timer.as_ptr(), 16) } != kResultOk {
             return kResultFalse;
         }
+        #[cfg(target_os = "linux")]
         self.timer.replace(Some((run_loop, timer)));
+        #[cfg(not(target_os = "linux"))]
+        {
+            let Some(timer) = desktop_timer::Timer::start(Rc::downgrade(&self.session)) else {
+                return kResultFalse;
+            };
+            self.timer.replace(Some(timer));
+        }
         editor.show(true);
         self.session.editor.replace(Some(editor));
         kResultOk
@@ -181,6 +213,11 @@ impl IPlugViewTrait for View {
         let Some(r) = (unsafe { rect.as_mut() }) else {
             return kInvalidArgument;
         };
+        if cfg!(target_os = "macos") {
+            r.right = r.left.saturating_add(WIDTH as i32);
+            r.bottom = r.top.saturating_add(HEIGHT as i32);
+            return kResultOk;
+        }
         let w = r.right.saturating_sub(r.left).clamp(640, 4096);
         let h = r.bottom.saturating_sub(r.top).clamp(320, 2400);
         r.right = r.left.saturating_add(w);
@@ -203,7 +240,11 @@ impl IPlugViewTrait for View {
         kResultOk
     }
     unsafe fn canResize(&self) -> tresult {
-        kResultOk
+        if cfg!(target_os = "macos") {
+            kResultFalse
+        } else {
+            kResultOk
+        }
     }
     unsafe fn onFocus(&self, _: TBool) -> tresult {
         kResultFalse

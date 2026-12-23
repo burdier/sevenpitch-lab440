@@ -5,6 +5,9 @@
 #[path = "../src/abi.rs"]
 #[allow(dead_code)]
 mod abi;
+#[path = "../src/gui_abi.rs"]
+#[allow(dead_code)]
+mod gui_abi;
 use abi::*;
 use lab440_engine::{Engine, PARAMS, PRESETS};
 use std::{
@@ -55,6 +58,25 @@ fn load_and_play() {
             plugin
         };
         let plugin = create();
+        if std::env::var_os("LAB440_TEST_GUI").is_some() {
+            let gui = ext::<gui_abi::Gui>(plugin, c"clap.gui");
+            let api = if cfg!(windows) {
+                c"win32"
+            } else if cfg!(target_os = "macos") {
+                c"cocoa"
+            } else {
+                c"x11"
+            };
+            assert!((gui.supported)(plugin, api.as_ptr(), false));
+            assert!(!(gui.supported)(plugin, c"invalid".as_ptr(), false));
+            assert!((gui.create)(plugin, api.as_ptr(), false));
+            let (mut w, mut h) = (0, 0);
+            assert!((gui.get_size)(plugin, &mut w, &mut h));
+            assert!(w > 0 && h > 0);
+            assert!(!(gui.show)(plugin));
+            (gui.destroy)(plugin);
+            eprintln!("CLAP editor {:?} {w}x{h}", api);
+        }
         let audio = ext::<Ports<AudioPort>>(plugin, c"clap.audio-ports");
         let notes = ext::<Ports<NotePort>>(plugin, c"clap.note-ports");
         assert_eq!((audio.count)(plugin, false), 1);

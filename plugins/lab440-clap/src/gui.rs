@@ -4,6 +4,12 @@ use super::{Instance, abi::Plugin, gui_abi::*, timer::Timer};
 use lab440_engine::editor::{Editor, HEIGHT, WIDTH};
 use std::ffi::{CStr, c_char};
 
+#[cfg(target_os = "linux")]
+const API: &CStr = c"x11";
+#[cfg(windows)]
+const API: &CStr = c"win32";
+#[cfg(target_os = "macos")]
+const API: &CStr = c"cocoa";
 pub(super) static GUI: Gui = Gui {
     supported,
     preferred,
@@ -26,7 +32,7 @@ pub(super) static TIMERS: Timers = Timers { on_timer };
 #[derive(Default)]
 pub(super) struct Session {
     created: bool,
-    parent: std::ffi::c_ulong,
+    parent: usize,
     size: (u32, u32),
     editor: Option<Editor>,
     timer: Option<Timer>,
@@ -59,7 +65,7 @@ extern "C" fn on_timer(plugin: &Plugin, timer_id: u32) {
 }
 
 unsafe extern "C" fn supported(_: &Plugin, api: *const c_char, floating: bool) -> bool {
-    !floating && !api.is_null() && unsafe { CStr::from_ptr(api) } == c"x11"
+    !floating && !api.is_null() && unsafe { CStr::from_ptr(api) } == API
 }
 
 unsafe extern "C" fn preferred(_: &Plugin, api: *mut *const c_char, floating: *mut bool) -> bool {
@@ -67,7 +73,7 @@ unsafe extern "C" fn preferred(_: &Plugin, api: *mut *const c_char, floating: *m
         return false;
     }
     unsafe {
-        api.write(c"x11".as_ptr());
+        api.write(API.as_ptr());
         floating.write(false);
     }
     true
@@ -112,10 +118,10 @@ unsafe extern "C" fn get_size(plugin: &Plugin, w: *mut u32, h: *mut u32) -> bool
 }
 
 extern "C" fn can_resize(_: &Plugin) -> bool {
-    true
+    !cfg!(target_os = "macos")
 }
 unsafe extern "C" fn resize_hints(_: &Plugin, out: *mut ResizeHints) -> bool {
-    if out.is_null() {
+    if cfg!(target_os = "macos") || out.is_null() {
         return false;
     }
     unsafe {
@@ -134,6 +140,11 @@ unsafe extern "C" fn adjust_size(_: &Plugin, w: *mut u32, h: *mut u32) -> bool {
         return false;
     }
     unsafe {
+        if cfg!(target_os = "macos") {
+            *w = WIDTH;
+            *h = HEIGHT;
+            return true;
+        }
         *w = (*w).clamp(640, 4096);
         *h = (*h).clamp(320, 2400);
     }
@@ -154,14 +165,14 @@ unsafe extern "C" fn set_parent(plugin: &Plugin, parent: *const Window) -> bool 
     let Some(window) = (unsafe { parent.as_ref() }) else {
         return false;
     };
-    if !unsafe { supported(plugin, window.api, false) } || window.x11 == 0 {
+    if !unsafe { supported(plugin, window.api, false) } || window.handle == 0 {
         return false;
     }
     let mut gui = plugin.instance().gui.borrow_mut();
-    if !gui.created || (gui.editor.is_some() && gui.parent != window.x11) {
+    if !gui.created || (gui.editor.is_some() && gui.parent != window.handle) {
         return false;
     }
-    gui.parent = window.x11;
+    gui.parent = window.handle;
     true
 }
 extern "C" fn set_transient(_: &Plugin, _: *const Window) -> bool {

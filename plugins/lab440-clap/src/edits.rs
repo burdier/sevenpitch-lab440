@@ -2,7 +2,6 @@
 //! may write the CLAP output event list, in host order at sample offset 0.
 use super::{Instance, abi::*, params, state::Snapshot};
 use lab440_engine::PARAMS;
-#[cfg(target_os = "linux")]
 use lab440_engine::State;
 use std::{ffi::c_void, ptr};
 
@@ -19,7 +18,6 @@ struct Gesture {
 }
 
 impl Instance {
-    #[cfg(target_os = "linux")]
     pub(super) fn edit(&self, after: State) {
         let mut pending = self.current.get();
         if pending.state == after {

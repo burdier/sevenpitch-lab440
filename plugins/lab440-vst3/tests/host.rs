@@ -111,6 +111,23 @@ fn render(
         assert_eq!(component.getControllerClassId(&mut id), kResultOk);
         let editor = instance::<IEditController>(factory, id);
         assert_eq!(editor.initialize(ptr::null_mut()), kResultOk);
+        if std::env::var_os("LAB440_TEST_GUI").is_some() {
+            let view = ComPtr::from_raw(editor.createView(c"editor".as_ptr())).expect("IPlugView");
+            let api = if cfg!(windows) {
+                c"HWND"
+            } else if cfg!(target_os = "macos") {
+                c"NSView"
+            } else {
+                c"X11EmbedWindowID"
+            };
+            assert_eq!(view.isPlatformTypeSupported(api.as_ptr()), kResultOk);
+            assert_ne!(view.isPlatformTypeSupported(c"invalid".as_ptr()), kResultOk);
+            let mut rect: ViewRect = mem::zeroed();
+            assert_eq!(view.getSize(&mut rect), kResultOk);
+            assert!(rect.right > 0 && rect.bottom > 0);
+            assert_eq!(view.onSize(&mut rect), kResultOk);
+            eprintln!("VST3 editor {:?} {}x{}", api, rect.right, rect.bottom);
+        }
         let mapping = editor.cast::<IMidiMapping>().unwrap();
         let processor = component.cast::<IAudioProcessor>().unwrap();
         assert_eq!(component.getBusCount(0, 0), 0);

@@ -19,11 +19,11 @@ Start with **808 Brisa**. Hold a low note, put the filters in parallel and move 
 
 | Platform | Package | Controls |
 | --- | --- | --- |
-| Windows x64 | [Windows ZIP](https://github.com/burdier/sevenpitch-lab440/releases/download/v0.1.0/sevenpitch-lab440-windows-x86_64.zip) | Host parameter view |
-| macOS 11+ · Intel and Apple Silicon | [Universal ZIP](https://github.com/burdier/sevenpitch-lab440/releases/download/v0.1.0/sevenpitch-lab440-macos-universal.zip) | Host parameter view |
+| Windows x64 | [Windows ZIP](https://github.com/burdier/sevenpitch-lab440/releases/download/v0.1.0/sevenpitch-lab440-windows-x86_64.zip) | Embedded Win32 editor |
+| macOS 11+ · Intel and Apple Silicon | [Universal ZIP](https://github.com/burdier/sevenpitch-lab440/releases/download/v0.1.0/sevenpitch-lab440-macos-universal.zip) | Separate resizable editor with a Cocoa launcher |
 | Linux x86-64 | [Linux archive](https://github.com/burdier/sevenpitch-lab440/releases/download/v0.1.0/sevenpitch-lab440-linux-x86_64.tar.xz) | Custom X11 editor and host parameter view |
 
-See [Windows and Mac installation](INSTALL.md) for paths and signature details. Each package includes VST3, CLAP and 50 factory programs. The panel, visual cables and optional Bank browser below are currently Linux features. Windows builds are unsigned. The Mac bundles have ad hoc signatures and are not notarized.
+See [Windows and Mac installation](INSTALL.md) for paths and signature details. Each package includes VST3, CLAP and 50 factory programs. All three platforms share the GPUI panel, circuit controls, patch cables and Bank browser. Windows builds are unsigned. The Mac bundles have ad hoc signatures and are not notarized.
 
 ## Install on Linux
 
@@ -129,13 +129,15 @@ flowchart TB
   A --> E[Lab 440 engine]
   E -->|stereo audio| H
   A <-->|parameter state| U[Host UI bridge]
-  U <-->|private local socket| G[GPUI editor]
+  U <-->|private local IPC| G[GPUI editor]
   G --- V[Panel · Circuit · Cables · Matrix · LFO · Variation · FX · Bank]
 ```
 
 The editor exchanges parameter state over a private socket. Audio stays in the host process. The DSP groups independent voices where supported and retains scalar paths. SIMD availability depends on the architecture, CPU features and math runtime.
 
-The factory programs ship in the engine. **Bank** optionally reads a local table of normalized Lab controls. Personal banks, third-party presets and recordings are excluded from this distribution. The synth works with the factory programs alone.
+The program arrows select the 50 factory sounds. **Bank** offers 2,197 adaptations across ten categories. They contain patch names, categories and normalized Lab 440 controls. There are no Vital files, samples or wavetables in the bank. The sounds are interpretations for this engine and can differ from the source patches.
+
+Windows and Mac include the bank in the editor. For the original Linux v0.1.0 binary, download [lab440.tsv](https://github.com/burdier/sevenpitch-lab440/releases/download/v0.1.0/lab440.tsv) and set `LAB440_BANK` to its absolute path before starting your DAW, or place a copy at `~/.local/share/sevenpitch/lab440/adapted.tsv`. Keep a backup if you already have a custom bank. A valid local table takes priority over the bundled sounds.
 
 ## Build from source
 

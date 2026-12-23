@@ -34,6 +34,13 @@ def module(folder, kind):
     return bundle
 
 
+def editor_path(arch):
+    suffix = "" if MAC else ".exe"
+    if os.environ.get("LAB440_HELPERS"):
+        return Path(os.environ["LAB440_HELPERS"]) / ("editor-" + arch) / ("lab440-editor" + suffix)
+    return TARGET / arch / "editor" / ("lab440-editor" + suffix)
+
+
 def mac_bundle(folder, kind, version):
     binary = module(folder, kind)
     binary.parent.mkdir(parents=True)
@@ -41,6 +48,10 @@ def mac_bundle(folder, kind, version):
     sources = [TARGET / arch / "release" / f"liblab440_{kind}.dylib" for arch in ARCHS]
     run("lipo", "-create", *sources, "-output", binary)
     binary.chmod(0o755)
+    helper = binary.with_name("Lab440Editor")
+    run("lipo", "-create", *(editor_path(arch) for arch in ARCHS), "-output", helper)
+    helper.chmod(0o755)
+    run("codesign", "--force", "--sign", "-", "--timestamp=none", helper)
     info = dict(
         CFBundleDevelopmentRegion="en",
         CFBundleExecutable=NAME,
@@ -75,7 +86,12 @@ def verify():
                 run("lipo", binary, "-verify_arch", "arm64", "x86_64")
                 run("plutil", "-lint", binary.parents[1] / "Info.plist")
                 run("codesign", "--verify", "--strict", "--all-architectures", binary.parents[2])
-            env = dict(os.environ, **{"LAB440_" + kind.upper(): str(binary)})
+            helper = binary.with_name("Lab440Editor" if MAC else "Lab440Editor.exe")
+            if MAC:
+                run("lipo", helper, "-verify_arch", "arm64", "x86_64")
+                run("codesign", "--verify", "--strict", "--all-architectures", helper)
+            run(helper, "--check-bank")
+            env = dict(os.environ, LAB440_TEST_GUI="1", **{"LAB440_" + kind.upper(): str(binary)})
             run("cargo", "test", "--locked", "--release", "-p", "lab440-" + kind,
                 "--test", "host", "--", "--include-ignored", "--nocapture", env=env)
 
@@ -87,6 +103,8 @@ def digest():
 def build():
     for arch in ARCHS:
         run("rustup", "target", "add", arch)
+        if not os.environ.get("LAB440_HELPERS"):
+            run("cargo", "build", "--locked", "--profile", "editor", "--target", arch, "-p", "lab440-editor")
         run("cargo", "build", "--release", "--locked", "--target", arch,
             "-p", "lab440-clap", "-p", "lab440-vst3")
     metadata = json.loads(subprocess.check_output(
@@ -104,6 +122,8 @@ def build():
                 path = module(folder, kind)
                 path.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(TARGET / ARCHS[0] / "release" / f"lab440_{kind}.dll", path)
+                shutil.copyfile(editor_path(ARCHS[0]), path.with_name("Lab440Editor.exe"))
+        shutil.copyfile(ROOT / "assets/fonts/OFL.txt", folder / "Inter-OFL.txt")
         for file in ("LICENSE", "README.md", "INSTALL.md"):
             shutil.copyfile(ROOT / file, folder / file)
         shutil.copyfile(ROOT / "patches/gpui-pre-wgpu/LICENSE-APACHE", folder / "LICENSE-APACHE")

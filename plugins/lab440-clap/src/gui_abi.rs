@@ -1,12 +1,12 @@
 //! CLAP gui and timer-support, matching the 1.2 headers. We embed in the
-//! host's X11 window and do not offer an independent floating window.
+//! host's native window and do not offer an independent floating window.
 use super::abi::{Host, Plugin};
-use std::ffi::{c_char, c_ulong};
+use std::ffi::c_char;
 
 #[repr(C)]
 pub struct Window {
     pub api: *const c_char,
-    pub x11: c_ulong,
+    pub handle: usize,
 }
 
 #[repr(C)]

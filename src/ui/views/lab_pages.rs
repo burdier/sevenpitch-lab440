@@ -1,4 +1,4 @@
-//! Both hosts load only a local Lab bank of normalized controls. Vital files,
+//! The editor loads a bundled or user-supplied bank of normalized controls. Vital files,
 //! samples and tables never enter the instrument or the audio callback.
 use super::synth_control::VoiceControl;
 use crate::ui::{DawApp, components::button::pill_button};
@@ -58,10 +58,16 @@ pub(in crate::ui) static BANK: LazyLock<Vec<Entry>> = LazyLock::new(|| {
             std::env::var_os("HOME")
                 .map(|h| PathBuf::from(h).join(".local/share/sevenpitch/lab440/adapted.tsv"))
         });
-    let Some(text) = path.and_then(|p| std::fs::read_to_string(p).ok()) else {
-        return Vec::new();
-    };
-    let mut items: Vec<_> = text.lines().filter_map(Entry::parse).collect();
+    let local = path.and_then(|p| std::fs::read_to_string(p).ok());
+    let mut items: Vec<_> = local
+        .as_deref()
+        .unwrap_or_default()
+        .lines()
+        .filter_map(Entry::parse)
+        .collect();
+    if items.is_empty() {
+        items.extend(BUNDLED.lines().filter_map(Entry::parse));
+    }
     items.sort_by_cached_key(|p| (p.group.clone(), p.name.to_lowercase()));
     items
 });
@@ -256,4 +262,22 @@ mod tests {
         assert!(Entry::parse(&row.replace("9=0.25 ", "9=NaN ")).is_none());
         assert!(Entry::parse(&row.replace("10=0.25 ", "9=0.25 ")).is_none());
     }
+}
+
+const BUNDLED: &str = include_str!("../../../assets/bank/lab440.tsv");
+
+pub(in crate::ui) fn check_bank() {
+    let mut count = 0;
+    for line in BUNDLED.lines() {
+        let row = Entry::parse(line).expect("Malformed Lab 440 bank entry");
+        let patch = row.params();
+        assert!(
+            row.values
+                .iter()
+                .all(|&(id, _)| patch.get_param(id).is_finite())
+        );
+        count += 1;
+    }
+    assert_eq!(count, 2197);
+    eprintln!("Lab 440 validated {count} bundled presets");
 }

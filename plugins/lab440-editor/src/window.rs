@@ -17,7 +17,10 @@ impl DawApp {
         let old = self.state;
         let bounds = self.peer.update(&mut self.state);
         if let Some(bounds) = bounds {
-            self.embed.update(bounds)
+            #[cfg(not(target_os = "macos"))]
+            self.embed.update(bounds);
+            #[cfg(target_os = "macos")]
+            self.embed.update(bounds, cx);
         }
         if self.state != old {
             if old.get(0) != self.state.get(0) {
@@ -90,6 +93,10 @@ impl Render for DawApp {
     }
 }
 pub fn run() {
+    if std::env::args().nth(1).as_deref() == Some("--check-bank") {
+        views::lab_pages::check_bank();
+        return;
+    }
     let Some(parent) = std::env::args()
         .nth(1)
         .and_then(|v| v.parse::<u64>().ok())
@@ -108,9 +115,17 @@ pub fn run() {
                 include_bytes!("../../../assets/fonts/Inter.ttf").as_slice(),
             )]);
             let title = format!("Lab440-{}", std::process::id());
+            #[cfg(target_os = "macos")]
+            cx.on_window_closed(|cx, _| {
+                if cx.windows().is_empty() {
+                    cx.quit()
+                }
+            })
+            .detach();
             let opts = WindowOptions {
-                show: false,
-                focus: false,
+                show: cfg!(target_os = "macos"),
+                focus: cfg!(target_os = "macos"),
+                #[cfg(not(target_os = "macos"))]
                 titlebar: None,
                 window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
                     None,
@@ -120,9 +135,26 @@ pub fn run() {
                 ..Default::default()
             };
             let view = gpui::open_window(opts, cx, move |w, cx| {
-                w.set_window_title(&title);
-                let Some(embed) = crate::embed::Embed::attach(parent, &title) else {
-                    eprintln!("Lab 440: X11 editor unavailable");
+                w.set_window_title(if cfg!(target_os = "macos") {
+                    "Sevenpitch Lab 440"
+                } else {
+                    &title
+                });
+                #[cfg(windows)]
+                let handle = {
+                    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+                    let RawWindowHandle::Win32(raw) = HasWindowHandle::window_handle(&*w)
+                        .expect("GPUI HWND")
+                        .as_raw()
+                    else {
+                        std::process::exit(1)
+                    };
+                    raw.hwnd.get()
+                };
+                #[cfg(not(windows))]
+                let handle = &title;
+                let Some(embed) = crate::embed::Embed::attach(parent, handle) else {
+                    eprintln!("Lab 440: editor unavailable");
                     std::process::exit(1)
                 };
                 cx.new(move |cx| {

@@ -15,7 +15,6 @@ mod controller;
 mod process;
 mod processor;
 mod state;
-#[cfg(target_os = "linux")]
 mod view;
 
 use controller::Controller;

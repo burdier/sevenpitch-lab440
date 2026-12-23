@@ -1,14 +1,11 @@
 //! Lab 440 in a CLAP host. The synth itself lives in lab440-engine.
 mod abi;
 mod edits;
-#[cfg(target_os = "linux")]
 mod gui;
-#[cfg(target_os = "linux")]
 mod gui_abi;
 mod params;
 mod process;
 mod state;
-#[cfg(target_os = "linux")]
 mod timer;
 
 use abi::*;
@@ -82,7 +79,6 @@ struct Instance {
     host: *const Host,
     // Only used on the CLAP main thread.
     current: Cell<Snapshot>,
-    #[cfg(target_os = "linux")]
     gui: std::cell::RefCell<gui::Session>,
     // CLAP serializes activate/deactivate, process, reset and params.flush.
     processor: UnsafeCell<Processor>,
@@ -150,7 +146,6 @@ unsafe extern "C" fn create(
     let data = Box::new(Instance {
         host,
         current: Cell::new(patch),
-        #[cfg(target_os = "linux")]
         gui: std::cell::RefCell::default(),
         processor: UnsafeCell::new(Processor {
             engine: None,
@@ -186,7 +181,6 @@ extern "C" fn init(_: &Plugin) -> bool {
 unsafe extern "C" fn destroy(plugin: *const Plugin) {
     // CLAP destroys a deactivated plugin after all callbacks have returned.
     let plugin = unsafe { Box::from_raw(plugin.cast_mut()) };
-    #[cfg(target_os = "linux")]
     gui::destroy(&plugin);
     drop(unsafe { Box::from_raw(plugin.data.cast::<Instance>()) });
 }
@@ -226,7 +220,6 @@ extern "C" fn reset(plugin: &Plugin) {
 }
 extern "C" fn on_main_thread(plugin: &Plugin) {
     let instance = plugin.instance();
-    #[cfg(target_os = "linux")]
     gui::wake(instance);
     if instance.retry_edits.swap(false, Ordering::AcqRel) {
         instance.request_flush();
@@ -240,9 +233,7 @@ unsafe extern "C" fn get_extension(_: &Plugin, id: *const c_char) -> *const c_vo
         return ptr::null();
     }
     match unsafe { CStr::from_ptr(id) }.to_bytes() {
-        #[cfg(target_os = "linux")]
         b"clap.gui" if lab440_engine::editor::Editor::available() => ptr::addr_of!(gui::GUI).cast(),
-        #[cfg(target_os = "linux")]
         b"clap.timer-support" => ptr::addr_of!(gui::TIMERS).cast(),
         b"clap.audio-ports" => ptr::addr_of!(AUDIO).cast(),
         b"clap.note-ports" => ptr::addr_of!(NOTES).cast(),

@@ -2,23 +2,37 @@
 //! A private inherited socket keeps editor instances separate. No audio or files
 //! travel over this channel and the host audio thread never services it.
 use crate::State;
-pub const WIDTH: u32 = 1100;
-pub const HEIGHT: u32 = 600;
-#[cfg(target_os = "linux")]
-pub use linux::*;
-#[cfg(target_os = "linux")]
-mod linux {
+#[cfg(target_os = "macos")]
+mod mac;
+#[cfg(windows)]
+mod windows;
+pub const WIDTH: u32 = if cfg!(target_os = "macos") { 340 } else { 1100 };
+pub const HEIGHT: u32 = if cfg!(target_os = "macos") { 64 } else { 600 };
+pub use bridge::*;
+mod bridge {
+    #[cfg(target_os = "macos")]
+    use super::mac::{Button, path};
+    #[cfg(windows)]
+    use super::windows::{Channel, Remote, path, start};
     use super::*;
     use crate::{PARAMS, STATE_SIZE};
+    #[cfg(target_os = "linux")]
+    use std::path::PathBuf;
+    use std::process::Child;
+    #[cfg(unix)]
     use std::{
         os::{
             fd::{FromRawFd, OwnedFd},
             unix::net::UnixDatagram,
         },
-        path::PathBuf,
-        process::{Child, Command, Stdio},
+        process::{Command, Stdio},
     };
-    const MESSAGE: usize = STATE_SIZE + 9;
+    #[cfg(unix)]
+    type Channel = UnixDatagram;
+    #[cfg(unix)]
+    type Remote = UnixDatagram;
+    pub(super) const MESSAGE: usize = STATE_SIZE + 9;
+    #[cfg(target_os = "linux")]
     fn path() -> Option<PathBuf> {
         let p = if let Some(p) = std::env::var_os("LAB440_EDITOR") {
             PathBuf::from(p)
@@ -27,9 +41,26 @@ mod linux {
         };
         (p.is_absolute() && p.is_file()).then_some(p)
     }
+    #[cfg(unix)]
+    fn start(parent: u64) -> Option<(Child, Channel)> {
+        let (channel, remote) = UnixDatagram::pair().ok()?;
+        channel.set_nonblocking(true).ok()?;
+        let child = Command::new(path()?)
+            .arg(parent.to_string())
+            .env_remove("WAYLAND_DISPLAY")
+            .env("GPUI_DISABLE_WAYLAND", "1")
+            .stdin(Stdio::from(OwnedFd::from(remote)))
+            .spawn()
+            .ok()?;
+        Some((child, channel))
+    }
     pub struct Editor {
+        #[cfg(target_os = "macos")]
+        button: Button,
+        #[cfg(target_os = "macos")]
+        parent: u64,
         child: Child,
-        channel: UnixDatagram,
+        channel: Channel,
         state: State,
         size: (u32, u32),
         visible: bool,
@@ -37,22 +68,19 @@ mod linux {
     }
     impl Editor {
         pub fn available() -> bool {
-            path().is_some() && std::env::var_os("DISPLAY").is_some()
+            path().is_some()
+                && (!cfg!(target_os = "linux") || std::env::var_os("DISPLAY").is_some())
         }
         pub fn open(parent: u64, width: u32, height: u32, state: State) -> Option<Self> {
             if parent == 0 {
                 return None;
             }
-            let (channel, remote) = UnixDatagram::pair().ok()?;
-            channel.set_nonblocking(true).ok()?;
-            let child = Command::new(path()?)
-                .arg(parent.to_string())
-                .env_remove("WAYLAND_DISPLAY")
-                .env("GPUI_DISABLE_WAYLAND", "1")
-                .stdin(Stdio::from(OwnedFd::from(remote)))
-                .spawn()
-                .ok()?;
+            let (child, channel) = start(parent)?;
             Some(Self {
+                #[cfg(target_os = "macos")]
+                button: Button::new(parent),
+                #[cfg(target_os = "macos")]
+                parent,
                 child,
                 channel,
                 state,
@@ -78,6 +106,17 @@ mod linux {
             self.send()
         }
         pub fn poll(&mut self, current: State) -> Option<State> {
+            #[cfg(target_os = "macos")]
+            if self.button.clicked() {
+                if matches!(self.child.try_wait(), Ok(Some(_))) {
+                    let (child, channel) = start(self.parent)?;
+                    self.child = child;
+                    self.channel = channel;
+                }
+                self.visible = true;
+                self.dirty = true;
+                self.size.0 = self.size.0.wrapping_add(1); // activation serial for the floating window
+            }
             let mut next = current;
             let mut pair = [0; STATE_SIZE * 2];
             for _ in 0..64 {
@@ -117,15 +156,21 @@ mod linux {
         }
     }
     pub struct Peer {
-        io: UnixDatagram,
+        io: Remote,
         sent: State,
     }
     impl Peer {
         /// # Safety
         /// Only in the dedicated editor process, before anything else reads stdin.
         pub unsafe fn from_parent() -> std::io::Result<Self> {
-            let io = unsafe { UnixDatagram::from_raw_fd(0) };
-            io.set_nonblocking(true)?;
+            #[cfg(unix)]
+            let io = {
+                let socket = unsafe { UnixDatagram::from_raw_fd(0) };
+                socket.set_nonblocking(true)?;
+                socket
+            };
+            #[cfg(windows)]
+            let io = unsafe { Remote::new()? };
             Ok(Self {
                 io,
                 sent: State::default(),
@@ -160,21 +205,5 @@ mod linux {
             }
             last
         }
-    }
-}
-#[cfg(not(target_os = "linux"))]
-pub struct Editor;
-#[cfg(not(target_os = "linux"))]
-impl Editor {
-    pub fn available() -> bool {
-        false
-    }
-    pub fn open(_: u64, _: u32, _: u32, _: State) -> Option<Self> {
-        None
-    }
-    pub fn show(&mut self, _: bool) {}
-    pub fn resize(&mut self, _: u32, _: u32) {}
-    pub fn poll(&mut self, _: State) -> Option<State> {
-        None
     }
 }
