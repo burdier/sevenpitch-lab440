@@ -10,6 +10,9 @@ on:
       - 'plugins/lab440-vst3/**'
       - 'plugins/lab440-clap/**'
       - 'Cargo.*'
+      - 'plugins/lab440-editor/**'
+      - 'src/ui/**'
+      - 'assets/**'
 
 permissions:
   contents: read
@@ -20,6 +23,32 @@ env:
   RUST_MIN_STACK: '16777216'
 
 jobs:
+  editor:
+    name: Editor on ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2025, arch: x86_64-pc-windows-msvc }
+          - { os: macos-15, arch: aarch64-apple-darwin }
+          - { os: macos-15-intel, arch: x86_64-apple-darwin }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          rustc -vV
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: target/editor
+          key: gpui-v1-${{ matrix.arch }}-${{ hashFiles('Cargo.lock') }}
+      - name: Build shared GPUI dependencies
+        run: cargo build --locked --profile editor -p lab440-editor
+
   build:
     name: Build and test on ${{ matrix.os }}
     strategy:

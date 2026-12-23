@@ -3370,6 +3370,7 @@ version = "0.1.0"
 dependencies = [
  "gpui-kit",
  "lab440-engine",
+ "raw-window-handle",
 ]
 
 [[package]]

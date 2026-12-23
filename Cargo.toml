@@ -3,3 +3,9 @@ members = ["plugins/lab440-editor", "crates/lab440-engine", "plugins/lab440-clap
 resolver = "3"
 [patch.crates-io]
 gpui-pre-wgpu = { path = "patches/gpui-pre-wgpu" }
+
+# Keep GPUI build products separate from the fully optimized DSP modules.
+[profile.editor]
+inherits = "release"
+opt-level = 1
+strip = "debuginfo"
