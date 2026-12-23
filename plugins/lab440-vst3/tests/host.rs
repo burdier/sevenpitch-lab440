@@ -1,14 +1,9 @@
-//! Linux VST3 ABI check. Build the cdylib, then point LAB440_VST3 at the
-//! resulting .so and run cargo test -p lab440-vst3 --release --test host.
-#![cfg(target_os = "linux")]
+//! VST3 ABI check. Build the cdylib, then point LAB440_VST3 at the
+//! packaged module and run cargo test -p lab440-vst3 --release --test host.
+
 #![allow(non_snake_case)]
 use lab440_engine::{Engine, PARAMS, PRESETS, State};
-use std::{
-    ffi::{CString, c_char, c_void},
-    mem,
-    path::Path,
-    ptr,
-};
+use std::{mem, path::Path, ptr};
 use vst3::{
     Class, ComPtr, ComWrapper, Interface,
     Steinberg::{Vst::*, *},
@@ -18,13 +13,6 @@ use vst3::{
 mod events;
 #[path = "../../../src/audio/vst3/editor/stream.rs"]
 mod stream;
-
-#[link(name = "dl")]
-unsafe extern "C" {
-    fn dlopen(name: *const c_char, flags: i32) -> *mut c_void;
-    fn dlsym(lib: *mut c_void, name: *const c_char) -> *mut c_void;
-    fn dlclose(lib: *mut c_void) -> i32;
-}
 
 struct Points(ParamID, Vec<(i32, f64)>);
 impl Class for Points {
@@ -175,7 +163,7 @@ fn render(
         assert_eq!(component.setActive(1), kResultOk);
         assert_eq!(processor.setProcessing(1), kResultOk);
         let mut ctx: ProcessContext = mem::zeroed();
-        ctx.state = ProcessContext_::StatesAndFlags_::kTempoValid;
+        ctx.state = ProcessContext_::StatesAndFlags_::kTempoValid as u32;
         ctx.tempo = 148.;
         ctx.sampleRate = rate as f64;
         let mut source = source.iter().copied().peekable();
@@ -363,21 +351,43 @@ fn load_synth_and_compare() {
         eprintln!("Set LAB440_VST3 to the built shared object to run the ABI comparison.");
         return;
     };
-    let path = CString::new(path.as_encoded_bytes()).unwrap();
     unsafe {
-        let lib = dlopen(path.as_ptr(), 2);
-        assert!(!lib.is_null(), "could not load {path:?}");
-        let symbol = |name: &std::ffi::CStr| {
-            let p = dlsym(lib, name.as_ptr());
-            assert!(!p.is_null());
-            p
+        let lib = libloading::Library::new(path).unwrap();
+        #[cfg(target_os = "windows")]
+        {
+            let init = lib
+                .get::<unsafe extern "system" fn() -> bool>(b"InitDll\0")
+                .unwrap();
+            assert!(init());
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            let symbol = if cfg!(target_os = "macos") {
+                c"bundleEntry"
+            } else {
+                c"ModuleEntry"
+            };
+            let init = lib
+                .get::<unsafe extern "system" fn(*mut std::ffi::c_void) -> bool>(
+                    symbol.to_bytes_with_nul(),
+                )
+                .unwrap();
+            // This adapter does not read its OS handle or CFBundle.
+            assert!(init(ptr::null_mut()));
+        }
+        let exit_name = if cfg!(target_os = "windows") {
+            c"ExitDll"
+        } else if cfg!(target_os = "macos") {
+            c"bundleExit"
+        } else {
+            c"ModuleExit"
         };
-        let entry: unsafe extern "C" fn(*mut c_void) -> bool =
-            mem::transmute(symbol(c"ModuleEntry"));
-        let factory: unsafe extern "C" fn() -> *mut IPluginFactory =
-            mem::transmute(symbol(c"GetPluginFactory"));
-        let exit: unsafe extern "C" fn() -> bool = mem::transmute(symbol(c"ModuleExit"));
-        assert!(entry(lib));
+        let exit = lib
+            .get::<unsafe extern "system" fn() -> bool>(exit_name.to_bytes_with_nul())
+            .unwrap();
+        let factory = lib
+            .get::<unsafe extern "system" fn() -> *mut IPluginFactory>(b"GetPluginFactory\0")
+            .unwrap();
         let factory = ComPtr::from_raw(factory()).unwrap();
         let msgs = [(37, 144, 61, 100), (172, 224, 123, 54), (320, 128, 61, 0)];
         let output = render(&factory, State::default(), &msgs, 48_000, 512, 512);
@@ -404,6 +414,6 @@ fn load_synth_and_compare() {
         }
         drop(factory);
         assert!(exit());
-        assert_eq!(dlclose(lib), 0);
+        lib.close().unwrap();
     }
 }

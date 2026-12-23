@@ -1,25 +1,18 @@
 //! Independent dynamic load. Run after building the cdylib with
 //! LAB440_CLAP=/path/to/Lab440.clap cargo test -p lab440-clap --test host -- --ignored
 //! Optional LAB440_VECTORS points to exported MIDI event lists + stereo f32 LE references.
-#![cfg(unix)]
+
 #[path = "../src/abi.rs"]
 #[allow(dead_code)]
 mod abi;
 use abi::*;
 use lab440_engine::{Engine, PARAMS, PRESETS};
 use std::{
-    ffi::{CStr, CString, c_char, c_void},
+    ffi::{CStr, CString, c_void},
     path::Path,
     ptr,
     sync::atomic::{AtomicUsize, Ordering},
 };
-
-#[cfg_attr(target_os = "linux", link(name = "dl"))]
-unsafe extern "C" {
-    fn dlopen(path: *const c_char, mode: i32) -> *mut c_void;
-    fn dlsym(handle: *mut c_void, name: *const c_char) -> *const c_void;
-    fn dlclose(handle: *mut c_void) -> i32;
-}
 
 static CALLBACKS: AtomicUsize = AtomicUsize::new(0);
 extern "C" fn callback(_: *const Host) {
@@ -43,12 +36,9 @@ fn load_and_play() {
         request_callback: Some(callback),
     };
     unsafe {
-        let handle = dlopen(path.as_ptr(), 2);
-        assert!(!handle.is_null());
-        let entry = dlsym(handle, c"clap_entry".as_ptr())
-            .cast::<Entry>()
-            .as_ref()
-            .unwrap();
+        let handle = libloading::Library::new(std::env::var_os("LAB440_CLAP").unwrap()).unwrap();
+        let entry = handle.get::<*const Entry>(b"clap_entry\0").unwrap();
+        let entry = &**entry;
         assert_eq!(entry.version[0], 1);
         assert!((entry.init)(path.as_ptr()));
         let factory = (entry.get_factory)(c"clap.plugin-factory".as_ptr())
@@ -185,7 +175,7 @@ fn load_and_play() {
             }
         }
         (entry.deinit)();
-        assert_eq!(dlclose(handle), 0);
+        handle.close().unwrap();
     }
 }
 

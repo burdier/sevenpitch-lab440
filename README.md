@@ -2,7 +2,7 @@
 
 **A patchable virtual analog instrument for VST3 and CLAP.** Built in Rust for [Jap Studio](https://github.com/burdier/jap-studio). Play it in another host, take the panel apart, or use the engine directly.
 
-[Download for Linux](https://github.com/burdier/sevenpitch-lab440/releases/latest) · [First patch](#first-patch) · [Circuits](#inside-the-instrument) · [Build](#build-from-source) · [En español](#en-español)
+[Download VST3 + CLAP](https://github.com/burdier/sevenpitch-lab440/releases/latest) · [First patch](#first-patch) · [Circuits](#inside-the-instrument) · [Build](#build-from-source) · [En español](#en-español)
 
 Start with **808 Brisa**. Hold a low note, put the filters in parallel and move the cutoff of B. You can leave the bottom end on A while the upper texture moves. Then try **Medianoche** on a chord.
 
@@ -15,9 +15,19 @@ Start with **808 Brisa**. Hold a low note, put the filters in parallel and move 
 | Circuit and Variation | Separate oscillator tuning from filter movement, envelope timing and level. |
 | Stereo processing | Shape width, delay, reverb and compression, then save the result in the host project. |
 
+## Choose your download
+
+| Platform | Package | Controls |
+| --- | --- | --- |
+| Windows x64 | [Windows ZIP](https://github.com/burdier/sevenpitch-lab440/releases/download/v0.1.0/sevenpitch-lab440-windows-x86_64.zip) | Host parameter view |
+| macOS 11+ · Intel and Apple Silicon | [Universal ZIP](https://github.com/burdier/sevenpitch-lab440/releases/download/v0.1.0/sevenpitch-lab440-macos-universal.zip) | Host parameter view |
+| Linux x86-64 | [Linux archive](https://github.com/burdier/sevenpitch-lab440/releases/download/v0.1.0/sevenpitch-lab440-linux-x86_64.tar.xz) | Custom X11 editor and host parameter view |
+
+See [Windows and Mac installation](INSTALL.md) for paths and signature details. Each package includes VST3, CLAP and 50 factory programs. The panel, visual cables and optional Bank browser below are currently Linux features. Windows builds are unsigned. The Mac bundles have ad hoc signatures and are not notarized.
+
 ## Install on Linux
 
-The prebuilt package targets **x86-64 Linux with glibc 2.39 or newer**. The graphical editor uses X11 embedding, including compatible XWayland hosts. It needs an X display, X11/XCB, xkbcommon-x11 and a working graphics driver. Native Wayland embedding, Windows and macOS packages are outside this first release.
+The prebuilt package targets **x86-64 Linux with glibc 2.39 or newer**. The graphical editor uses X11 embedding, including compatible XWayland hosts. It needs an X display, X11/XCB, xkbcommon-x11 and a working graphics driver. Native Wayland embedding is not available.
 
 1. Download the archive and its checksum from [Releases](https://github.com/burdier/sevenpitch-lab440/releases/latest). Close the host before installing.
 2. From the download directory run the commands below. The installer only writes to the current user's plugin folders. It stops if a destination already exists.
@@ -129,6 +139,10 @@ The factory programs ship in the engine. **Bank** optionally reads a local table
 
 ## Build from source
 
+For Windows x64 or macOS, install Git, stable Rust via rustup, Python 3 and the platform SDK. Run `python3 scripts/desktop.py build` on the target platform. On macOS, set `MACOSX_DEPLOYMENT_TARGET=11.0` first. The script builds both formats, creates a ZIP in `dist/` and loads the extracted plugins in the host tests. [GitHub Actions](https://github.com/burdier/sevenpitch-lab440/actions/workflows/desktop.yml) also checks the universal archive on a separate Intel Mac.
+
+### Linux
+
 Use a current stable Rust toolchain with edition 2024 support, a native linker and Bash. The editor additionally needs the development packages for GPUI's Linux graphics and windowing dependencies, including pkg-config, X11, XCB and xkbcommon. The first Cargo build fetches the dependencies pinned in the lockfile.
 
 ```sh
@@ -167,7 +181,7 @@ synth.midi(0x80, 60, 0);
 
 ## En español
 
-Lab 440 nació en [Jap Studio](https://github.com/burdier/jap-studio). Puedes usarlo como instrumento VST3 o CLAP sin instalar el DAW. Descarga el paquete de Linux, verifica la suma y sigue los [pasos de instalación](#install-on-linux). Las flechas del panel recorren los 50 sonidos de fábrica. **Bank** está reservado para bancos locales.
+Lab 440 nació en [Jap Studio](https://github.com/burdier/jap-studio). Puedes usarlo como instrumento VST3 o CLAP sin instalar el DAW. Elige tu [descarga](#choose-your-download). En Windows y macOS, usa los controles del DAW para elegir los 50 sonidos de fábrica. En Linux puedes abrir el panel gráfico y los cables. Las flechas del panel recorren los 50 sonidos de fábrica. **Bank** está reservado para bancos locales.
 
 Para empezar, carga **808 Brisa**, mantén una nota grave y abre **Cables → Parallel**. Deja el filtro A con el cuerpo del bajo y mueve el corte del B. En **Variation → Split**, prueba **Stable sub** para darle movimiento al filtro sin añadir deriva a la afinación. Si te quedas sin sonido, comprueba que llegue un cable a **OUT**.
 

@@ -3361,6 +3361,7 @@ name = "lab440-clap"
 version = "0.1.0"
 dependencies = [
  "lab440-engine",
+ "libloading",
 ]
 
 [[package]]
@@ -3383,6 +3384,7 @@ name = "lab440-vst3"
 version = "0.1.0"
 dependencies = [
  "lab440-engine",
+ "libloading",
  "vst3",
 ]
 
